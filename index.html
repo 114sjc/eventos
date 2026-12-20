@@ -89,7 +89,7 @@ ev.forEach(e=>{if(e.c&&cats[e.t]&&!cats[e.t].includes(e.c))cats[e.t].push(e.c)})
 save();saveC();saveD();return{a,u,r}}
 async function exportar(){
 const name=`eventos-${new Date().toISOString().slice(0,10)}.json`,f=new File([pack()],name,{type:'text/plain'});
-try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Copia de Tal día como hoy'});S.msg='Copia lista.';R();return}}catch(e){if(e&&e.name=='AbortError')return}
+try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});S.msg='Copia lista.';R();return}}catch(e){if(e&&e.name=='AbortError')return}
 const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);S.msg='Archivo descargado.';R()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
