@@ -73,6 +73,24 @@ const addC=(t,n)=>{n=n.trim();if(n&&!cats[t].includes(n)){cats[t].push(n);saveC(
 try{if(!localStorage.getItem('cat2')){['Onomásticas','Aniversarios','Cumpleaños'].forEach(c=>{if(!cats.p.includes(c))cats.p.unshift(c)});localStorage.setItem('cat2','1');saveC()}}catch(e){}
 const save=()=>{try{localStorage.setItem('ev1',JSON.stringify(ev))}catch(e){}};
 const $=s=>document.querySelector(s);
+let D={};try{D=JSON.parse(localStorage.getItem('del1'))||{}}catch(e){}
+const saveD=()=>{try{localStorage.setItem('del1',JSON.stringify(D))}catch(e){}};
+const pack=()=>JSON.stringify({v:2,ev,cats,del:D});
+const MS=r=>`Hecho: ${r.a} nuevos, ${r.u} actualizados, ${r.r} borrados.`;
+function merge(txt){
+let o=JSON.parse(txt);if(Array.isArray(o))o={ev:o};
+if(!o||!Array.isArray(o.ev))throw 0;
+let a=0,u=0,r=0;const id=o.del||{};
+Object.keys(id).forEach(k=>{if(!(D[k]>=id[k]))D[k]=id[k]});
+o.ev.forEach(x=>{if(!x||!x.id||!x.title)return;if(D[x.id]>=(x.mod||0)&&D[x.id])return;const i=ev.findIndex(y=>y.id==x.id);if(i<0){ev.push(x);a++}else if((x.mod||0)>(ev[i].mod||0)){ev[i]=x;u++}});
+ev=ev.filter(x=>{if(D[x.id]>=(x.mod||0)&&D[x.id]){r++;return false}return true});
+if(o.cats)['p','h'].forEach(t=>(o.cats[t]||[]).forEach(c=>{if(!cats[t].includes(c))cats[t].push(c)}));
+ev.forEach(e=>{if(e.c&&cats[e.t]&&!cats[e.t].includes(e.c))cats[e.t].push(e.c)});
+save();saveC();saveD();return{a,u,r}}
+async function exportar(){
+const name=`eventos-${new Date().toISOString().slice(0,10)}.json`,f=new File([pack()],name,{type:'text/plain'});
+try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Copia de Tal día como hoy'});S.msg='Copia lista.';R();return}}catch(e){if(e&&e.name=='AbortError')return}
+const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);S.msg='Archivo descargado.';R()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const fd=(y,m,d)=>{const x=new Date(2000,0,1);x.setFullYear(y,m,d);return x};
@@ -103,11 +121,11 @@ c+=`<button class="c${td?' t':''}${sl&&!td?' s':''}" data-act="go" data-d="${d}"
 return `<div class="row" style="flex-wrap:nowrap;margin-bottom:10px"><select id="cmS" class="in" aria-label="Mes" style="flex:1;font:600 20px 'Source Serif 4',serif">${M.map((x,i)=>`<option value="${i}"${i==m?' selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select>${S.yi?`<input id="cyS" class="in" aria-label="Año" inputmode="numeric" placeholder="Año" style="width:110px;font:600 20px 'Source Serif 4',serif">`:`<select id="cyS" class="in" aria-label="Año" style="width:140px;font:600 20px 'Source Serif 4',serif">${yopts(y)}<option value="o">Otro año…</option></select>`}</div><div class="row" style="margin-bottom:8px"><button class="nb" data-act="cm" data-k="-12" aria-label="Año anterior">«</button><button class="nb" data-act="cm" data-k="-1" aria-label="Mes anterior">‹</button><button class="pill pri" data-act="ctoday">Hoy</button><button class="nb" data-act="cm" data-k="1" aria-label="Mes siguiente">›</button><button class="nb" data-act="cm" data-k="12" aria-label="Año siguiente">»</button></div><div class="g">${'LMXJVSD'.split('').map(l=>`<div class="wd">${l}</div>`).join('')}${c}</div>`+FL()}
 const res=()=>{const q=S.q.toLowerCase().trim(),a=ev.filter(e=>ok(e)&&(!q||[e.title,e.n,e.c,e.s].join(' ').toLowerCase().includes(q))).sort(srt);return a.length?a.map(e=>card(e,1)).join(''):'<p class="mt">Sin resultados.</p>'};
 const vSearch=()=>`<h1>Buscar</h1><input id="q" class="in" placeholder="Título, notas, categoría…" value="${esc(S.q)}">`+FL()+`<div id="res" style="margin-top:14px">${res()}</div>`;
-const vSet=()=>`<h1>Ajustes</h1><p class="lb">COPIA DE SEGURIDAD</p><p class="mt">Los eventos se guardan solo en este dispositivo. Copia el texto y guárdalo en OneDrive o en Notas para pasarlo a otro dispositivo.</p>
+const vSet=()=>`<h1>Ajustes</h1><p class="lb">COPIA Y SINCRONIZACIÓN</p><p class="mt">Los eventos se guardan en este dispositivo. Para pasarlos a otro: pulsa Exportar copia y envía el archivo por AirDrop o guárdalo en Archivos (iCloud Drive u OneDrive). En el otro dispositivo, pulsa Importar copia y elige ese archivo. Se conserva la versión más reciente de cada evento.</p><div class="row" style="margin:12px 0"><button class="pill pri" data-act="expf">Exportar copia</button><label class="pill" style="display:inline-flex;align-items:center;cursor:pointer">Importar copia<input id="fi" type="file" accept=".json,.txt,application/json,text/plain" style="display:none"></label></div><p class="mt" role="status">${esc(S.msg)}</p><details style="margin-top:14px"><summary class="mt" style="min-height:44px;display:flex;align-items:center;cursor:pointer">Alternativa: copiar y pegar como texto</summary>
 <div class="row" style="margin:12px 0"><button class="pill" data-act="ex">${S.ex?'Ocultar':'Mostrar'} copia</button></div>
-${S.ex?`<textarea id="ex" class="in" readonly style="height:120px;padding:12px">${esc(JSON.stringify(ev))}</textarea><button class="pill" style="margin-top:8px" data-act="cp">Copiar texto</button>`:''}
+${S.ex?`<textarea id="ex" class="in" readonly style="height:120px;padding:12px">${esc(pack())}</textarea><button class="pill" style="margin-top:8px" data-act="cp">Copiar texto</button>`:''}
 <p class="lb">RESTAURAR</p><textarea id="im" class="in" placeholder="Pega aquí el texto de la copia" style="height:90px;padding:12px"></textarea><button class="pill" style="margin-top:8px" data-act="imp">Importar (se añade a lo que ya hay)</button>
-<p class="mt" role="status" style="margin-top:10px">${esc(S.msg)}</p>
+</details>
 ${vCats()}<p class="lb">OTROS</p><div class="row"><button class="pill" data-act="demo">Cargar ejemplos</button><button class="pill" style="color:var(--dg)" data-act="wipe">${S.w?'Confirmar: borrar todo':'Borrar todos los eventos'}</button></div>`;
 function vSheet(){const e=S.ed,n=!ev.some(x=>x.id==e.id);
 return `<div class="ov"><div class="sh" role="dialog" aria-label="Evento">
@@ -127,7 +145,7 @@ $('#tab').innerHTML=Object.keys(TN).map(k=>`<button class="${S.v==k?'on':''}" da
 $('#ov').innerHTML=S.ed?vSheet():'';if(S.fc){S.fc=0;const f=S.ed?$('#fnc'):$('#cyS');f&&f.focus()}}
 const rd=()=>{if(!S.ed||!$('#ft'))return;const e=S.ed,y=$('#fy').value.trim();e.title=$('#ft').value.trim();e.d=parseInt($('#fd').value);e.m=+$('#fm').value;e.y=y?parseInt(y):null;const rm=document.querySelector('input[name=fmode]:checked');if(rm)e.k=rm.value;e.r=mode(e)!='u';e.n=$('#fn').value;e.s=$('#fs').value;const fc=$('#fc');if(fc&&fc.value!='+')e.c=fc.value};
 document.addEventListener('input',e=>{if(e.target.id=='q'){S.q=e.target.value;$('#res').innerHTML=res()}});
-document.addEventListener('change',e=>{const i=e.target.id;if(i=='fc'){rd();const v=e.target.value,A={'Cumpleaños':'n','Aniversarios':'n','Onomásticas':'s'};if(v=='+'){S.nc=1;S.fc=1}else if(S.ed.t=='p'&&A[v]){S.ed.k=A[v];S.ed.r=true}R()}if(i=='cmS'){S.cm=+e.target.value;R()}if(i=='cyS'){const v=e.target.value;if(v=='o'){S.yi=1;S.fc=1;R();return}const y=parseInt(v);if(y>=1&&y<=9999)S.cy=y;S.yi=0;R()}});
+document.addEventListener('change',e=>{const i=e.target.id;if(i=='fi'){const f=e.target.files[0];e.target.value='';if(f)f.text().then(t=>{S.msg=MS(merge(t));R()}).catch(()=>{S.msg='El archivo no es una copia válida.';R()});return}if(i=='fc'){rd();const v=e.target.value,A={'Cumpleaños':'n','Aniversarios':'n','Onomásticas':'s'};if(v=='+'){S.nc=1;S.fc=1}else if(S.ed.t=='p'&&A[v]){S.ed.k=A[v];S.ed.r=true}R()}if(i=='cmS'){S.cm=+e.target.value;R()}if(i=='cyS'){const v=e.target.value;if(v=='o'){S.yi=1;S.fc=1;R();return}const y=parseInt(v);if(y>=1&&y<=9999)S.cy=y;S.yi=0;R()}});
 document.addEventListener('click',z=>{
 const t=z.target;if(t.classList.contains('ov')){S.ed=null;return R()}
 const b=t.closest('[data-act]');if(!b)return;const a=b.dataset.act,k=b.dataset.k;rd();if(a!='wipe')S.w=0;S.yi=0;if(a!='nc')S.nc=0;if(a!='dc')S.dc=null;
@@ -149,20 +167,22 @@ case'nc2':{const v=addC(S.ed.t,$('#fnc').value);if(v)S.ed.c=v;S.nc=0;break}
 case'ac':addC(b.dataset.t,$('#ac'+b.dataset.t).value);break;
 case'dc':{const t=b.dataset.t,n=ev.filter(e=>e.t==t&&e.c==k).length;if(n)S.dc={t,k};else{cats[t]=cats[t].filter(c=>c!=k);saveC();S.msg=''}break}
 case'dcno':S.dc=null;break;
-case'dcok':{const t=b.dataset.t,v=$('#mvto').value;let n=0;ev.forEach(e=>{if(e.t==t&&e.c==k){e.c=v;n++}});save();cats[t]=cats[t].filter(c=>c!=k);saveC();S.dc=null;S.msg=`Se han movido ${n} eventos y se ha quitado “${k}”.`;break}
+case'dcok':{const t=b.dataset.t,v=$('#mvto').value;let n=0;ev.forEach(e=>{if(e.t==t&&e.c==k){e.c=v;e.mod=Date.now();n++}});save();cats[t]=cats[t].filter(c=>c!=k);saveC();S.dc=null;S.msg=`Se han movido ${n} eventos y se ha quitado “${k}”.`;break}
 case'save':{const e=S.ed,mx=dim(e.y||2024,e.m);
 if(!e.title){S.err='Escribe un título.';break}
 if(!(e.d>=1&&e.d<=mx)){S.err=`El día debe estar entre 1 y ${mx}.`;break}
 if(e.y!=null&&!(e.y>=1&&e.y<=9999)){S.err='El año no es válido.';break}
 if(e.y==null&&mode(e)=='u')e.k='s';if(mode(e)=='n'&&e.y==null){S.err='Para contar los años hace falta indicar el año.';break}e.k=mode(e);e.r=e.k!='u';
-const i=ev.findIndex(x=>x.id==e.id);i<0?ev.push(e):ev[i]=e;save();
+e.mod=Date.now();const i=ev.findIndex(x=>x.id==e.id);i<0?ev.push(e):ev[i]=e;save();
 S.m=e.m;S.d=e.d;S.y=(e.r||e.y==null)?T.getFullYear():e.y;S.ed=null;S.v='day';break}
-case'del':if(!S.cd){S.cd=1;break}ev=ev.filter(x=>x.id!=S.ed.id);save();S.ed=null;break;
+case'del':if(!S.cd){S.cd=1;break}D[S.ed.id]=Date.now();saveD();ev=ev.filter(x=>x.id!=S.ed.id);save();S.ed=null;break;
+case'imp':try{S.msg=MS(merge($('#im').value))}catch(e){S.msg='El texto no es una copia válida.'}break;
+case'expf':exportar();break;
 case'ex':S.ex=!S.ex;break;
 case'cp':(navigator.clipboard||{writeText:()=>Promise.reject()}).writeText($('#ex').value).then(()=>{S.msg='Copiado.';R()},()=>{S.msg='No se pudo copiar: selecciona el texto a mano.';R()});break;
 case'imp':try{const a=JSON.parse($('#im').value);if(!Array.isArray(a))throw 0;let n=0;a.forEach(x=>{if(x&&x.id&&x.title&&!ev.some(y=>y.id==x.id)){ev.push(x);n++;if(x.c&&cats[x.t]&&!cats[x.t].includes(x.c))cats[x.t].push(x.c)}});save();saveC();S.msg=`Se han importado ${n} eventos.`}catch(e){S.msg='El texto no es una copia válida.'}break;
 case'demo':[['demo1','p','Reunión de cierre de cuentas del año',19,11,2026,0,'Trabajo'],['demo2','p','Comida de Navidad en familia',19,11,2025,1,'Familia'],['demo3','h','Acuerdo sobre Hong Kong',19,11,1984,1,'Política'],['demo4','h','Regreso del Apolo 17 de la Luna',19,11,1972,1,'Ciencia'],['demo5','h','Primer vuelo de los hermanos Wright',17,11,1903,1,'Ciencia']].forEach(([id,t,title,d,m,y,r,c])=>{if(!ev.some(x=>x.id==id))ev.push({id,t,title,d,m,y,r:!!r,c,n:'',s:''})});save();break;
-case'wipe':if(!S.w){S.w=1;break}ev=[];save();S.w=0;S.msg='Eventos borrados.';break}
+case'wipe':if(!S.w){S.w=1;break}ev.forEach(x=>{D[x.id]=Date.now()});saveD();ev=[];save();S.w=0;S.msg='Eventos borrados.';break}
 R()});
 R();
 </script>
