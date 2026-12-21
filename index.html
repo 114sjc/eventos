@@ -76,6 +76,30 @@ const $=s=>document.querySelector(s);
 let D={};try{D=JSON.parse(localStorage.getItem('del1'))||{}}catch(e){}
 const saveD=()=>{try{localStorage.setItem('del1',JSON.stringify(D))}catch(e){}};
 const pack=()=>JSON.stringify({v:2,ev,cats,del:D});
+const qc=v=>{v=String(v??'');return /[;",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const csv=()=>'\ufeff'+['Id;Tipo;Título;Día;Mes;Año;Cómo se muestra;Subcategoría;Notas;Fuente',...ev.slice().sort((a,b)=>a.m-b.m||a.d-b.d||(a.y??0)-(b.y??0)).map(e=>[e.id,e.t=='p'?'Personal':'Historia',e.title,e.d,e.m+1,e.y??'',{n:'Con años',s:'Anual',u:'Un día'}[mode(e)],e.c||'',e.n||'',e.s||''].map(qc).join(';'))].join('\r\n');
+function fromCsv(t){
+t=t.replace(/^\ufeff/,'');
+const first=t.split(/\r?\n/)[0],dl=[';',',','\t'].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+const rows=[];let row=[],f='',inq=false;
+for(let i=0;i<t.length;i++){const c=t[i];
+if(inq){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else inq=false}else f+=c}
+else if(c=='"')inq=true;
+else if(c==dl){row.push(f);f=''}
+else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);f='';rows.push(row);row=[]}
+else f+=c}
+if(f!==''||row.length){row.push(f);rows.push(row)}
+const nm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const h=rows.shift().map(nm),ix=k=>h.indexOf(k);
+const g=(r,k)=>{const j=ix(k);return j<0?'':(r[j]||'').trim()};
+const out=[];
+rows.forEach(r=>{const title=g(r,'titulo'),d=parseInt(g(r,'dia')),m=parseInt(g(r,'mes'))-1;
+if(!title||!(d>=1&&d<=31)||!(m>=0&&m<=11))return;
+const y=parseInt(g(r,'ano')),md=nm(g(r,'como se muestra'));
+let kk=md.startsWith('con')?'n':md.startsWith('an')?'s':md.startsWith('un')?'u':'n';
+if(isNaN(y))kk='s';
+out.push({id:g(r,'id')||'csv_'+[title,d,m,isNaN(y)?'':y].join('|'),t:nm(g(r,'tipo')).startsWith('h')?'h':'p',title,d,m,y:isNaN(y)?null:y,k:kk,r:kk!='u',c:g(r,'subcategoria'),n:r[ix('notas')]||'',s:g(r,'fuente'),mod:Date.now()})});
+return out}
 const MS=r=>`Hecho: ${r.a} nuevos, ${r.u} actualizados, ${r.r} borrados.`;
 function merge(txt){
 let o=JSON.parse(txt);if(Array.isArray(o))o={ev:o};
@@ -87,8 +111,8 @@ ev=ev.filter(x=>{if(D[x.id]>=(x.mod||0)&&D[x.id]){r++;return false}return true})
 if(o.cats)['p','h'].forEach(t=>(o.cats[t]||[]).forEach(c=>{if(!cats[t].includes(c))cats[t].push(c)}));
 ev.forEach(e=>{if(e.c&&cats[e.t]&&!cats[e.t].includes(e.c))cats[e.t].push(e.c)});
 save();saveC();saveD();return{a,u,r}}
-async function exportar(){
-const name=`eventos-${new Date().toISOString().slice(0,10)}.json`,f=new File([pack()],name,{type:'text/plain'});
+async function exportar(cm){
+const name=cm?'eventos.csv':`eventos-${new Date().toISOString().slice(0,10)}.json`,f=new File([cm?csv():pack()],name,{type:'text/plain'});
 try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Copia de eventos'});S.msg='Copia lista.';R();return}}catch(e){if(e&&e.name=='AbortError')return}
 const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);S.msg='Archivo descargado.';R()}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -121,7 +145,7 @@ c+=`<button class="c${td?' t':''}${sl&&!td?' s':''}" data-act="go" data-d="${d}"
 return `<div class="row" style="flex-wrap:nowrap;margin-bottom:10px"><select id="cmS" class="in" aria-label="Mes" style="flex:1;font:600 20px 'Source Serif 4',serif">${M.map((x,i)=>`<option value="${i}"${i==m?' selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select>${S.yi?`<input id="cyS" class="in" aria-label="Año" inputmode="numeric" placeholder="Año" style="width:110px;font:600 20px 'Source Serif 4',serif">`:`<select id="cyS" class="in" aria-label="Año" style="width:140px;font:600 20px 'Source Serif 4',serif">${yopts(y)}<option value="o">Otro año…</option></select>`}</div><div class="row" style="margin-bottom:8px"><button class="nb" data-act="cm" data-k="-12" aria-label="Año anterior">«</button><button class="nb" data-act="cm" data-k="-1" aria-label="Mes anterior">‹</button><button class="pill pri" data-act="ctoday">Hoy</button><button class="nb" data-act="cm" data-k="1" aria-label="Mes siguiente">›</button><button class="nb" data-act="cm" data-k="12" aria-label="Año siguiente">»</button></div><div class="g">${'LMXJVSD'.split('').map(l=>`<div class="wd">${l}</div>`).join('')}${c}</div>`+FL()}
 const res=()=>{const q=S.q.toLowerCase().trim(),a=ev.filter(e=>ok(e)&&(!q||[e.title,e.n,e.c,e.s].join(' ').toLowerCase().includes(q))).sort(srt);return a.length?a.map(e=>card(e,1)).join(''):'<p class="mt">Sin resultados.</p>'};
 const vSearch=()=>`<h1>Buscar</h1><input id="q" class="in" placeholder="Título, notas, categoría…" value="${esc(S.q)}">`+FL()+`<div id="res" style="margin-top:14px">${res()}</div>`;
-const vSet=()=>`<h1>Ajustes</h1><p class="lb">COPIA Y SINCRONIZACIÓN</p><p class="mt">Los eventos se guardan en este dispositivo. Para pasarlos a otro: pulsa Exportar copia y envía el archivo por AirDrop o guárdalo en Archivos (iCloud Drive u OneDrive). En el otro dispositivo, pulsa Importar copia y elige ese archivo. Se conserva la versión más reciente de cada evento.</p><div class="row" style="margin:12px 0"><button class="pill pri" data-act="expf">Exportar copia</button><label class="pill" style="display:inline-flex;align-items:center;cursor:pointer">Importar copia<input id="fi" type="file" accept=".json,.txt,application/json,text/plain" style="display:none"></label></div><p class="mt" role="status">${esc(S.msg)}</p><details style="margin-top:14px"><summary class="mt" style="min-height:44px;display:flex;align-items:center;cursor:pointer">Alternativa: copiar y pegar como texto</summary>
+const vSet=()=>`<h1>Ajustes</h1><p class="lb">COPIA Y SINCRONIZACIÓN</p><p class="mt">Los eventos se guardan en este dispositivo. Para pasarlos a otro: pulsa Exportar copia y envía el archivo por AirDrop o guárdalo en Archivos (iCloud Drive u OneDrive). En el otro dispositivo, pulsa Importar copia y elige ese archivo. Se conserva la versión más reciente de cada evento.</p><div class="row" style="margin:12px 0"><button class="pill pri" data-act="expf">Exportar copia</button><label class="pill" style="display:inline-flex;align-items:center;cursor:pointer">Importar copia<input id="fi" type="file" accept=".json,.txt,application/json,text/plain" style="display:none"></label></div><p class="lb">TABLA PARA EXCEL</p><p class="mt">Genera el archivo eventos.csv para cargarlo en el libro Mis Eventos.xlsx, o importa una tabla de Excel guardada como CSV.</p><div class="row" style="margin:12px 0"><button class="pill pri" data-act="expc">Exportar tabla (CSV)</button><label class="pill" style="display:inline-flex;align-items:center;cursor:pointer">Importar tabla (CSV)<input id="fcsv" type="file" accept=".csv,.txt,text/csv,text/plain" style="display:none"></label></div><p class="mt" role="status">${esc(S.msg)}</p><details style="margin-top:14px"><summary class="mt" style="min-height:44px;display:flex;align-items:center;cursor:pointer">Alternativa: copiar y pegar como texto</summary>
 <div class="row" style="margin:12px 0"><button class="pill" data-act="ex">${S.ex?'Ocultar':'Mostrar'} copia</button></div>
 ${S.ex?`<textarea id="ex" class="in" readonly style="height:120px;padding:12px">${esc(pack())}</textarea><button class="pill" style="margin-top:8px" data-act="cp">Copiar texto</button>`:''}
 <p class="lb">RESTAURAR</p><textarea id="im" class="in" placeholder="Pega aquí el texto de la copia" style="height:90px;padding:12px"></textarea><button class="pill" style="margin-top:8px" data-act="imp">Importar (se añade a lo que ya hay)</button>
@@ -145,7 +169,7 @@ $('#tab').innerHTML=Object.keys(TN).map(k=>`<button class="${S.v==k?'on':''}" da
 $('#ov').innerHTML=S.ed?vSheet():'';if(S.fc){S.fc=0;const f=S.ed?$('#fnc'):$('#cyS');f&&f.focus()}}
 const rd=()=>{if(!S.ed||!$('#ft'))return;const e=S.ed,y=$('#fy').value.trim();e.title=$('#ft').value.trim();e.d=parseInt($('#fd').value);e.m=+$('#fm').value;e.y=y?parseInt(y):null;const rm=document.querySelector('input[name=fmode]:checked');if(rm)e.k=rm.value;e.r=mode(e)!='u';e.n=$('#fn').value;e.s=$('#fs').value;const fc=$('#fc');if(fc&&fc.value!='+')e.c=fc.value};
 document.addEventListener('input',e=>{if(e.target.id=='q'){S.q=e.target.value;$('#res').innerHTML=res()}});
-document.addEventListener('change',e=>{const i=e.target.id;if(i=='fi'){const f=e.target.files[0];e.target.value='';if(f)f.text().then(t=>{S.msg=MS(merge(t));R()}).catch(()=>{S.msg='El archivo no es una copia válida.';R()});return}if(i=='fc'){rd();const v=e.target.value,A={'Cumpleaños':'n','Aniversarios':'n','Onomásticas':'s'};if(v=='+'){S.nc=1;S.fc=1}else if(S.ed.t=='p'&&A[v]){S.ed.k=A[v];S.ed.r=true}R()}if(i=='cmS'){S.cm=+e.target.value;R()}if(i=='cyS'){const v=e.target.value;if(v=='o'){S.yi=1;S.fc=1;R();return}const y=parseInt(v);if(y>=1&&y<=9999)S.cy=y;S.yi=0;R()}});
+document.addEventListener('change',e=>{const i=e.target.id;if(i=='fcsv'){const f=e.target.files[0];e.target.value='';if(f)f.text().then(t=>{S.msg=MS(merge(JSON.stringify({ev:fromCsv(t)})));R()}).catch(()=>{S.msg='El archivo CSV no es válido.';R()});return}if(i=='fi'){const f=e.target.files[0];e.target.value='';if(f)f.text().then(t=>{S.msg=MS(merge(t));R()}).catch(()=>{S.msg='El archivo no es una copia válida.';R()});return}if(i=='fc'){rd();const v=e.target.value,A={'Cumpleaños':'n','Aniversarios':'n','Onomásticas':'s'};if(v=='+'){S.nc=1;S.fc=1}else if(S.ed.t=='p'&&A[v]){S.ed.k=A[v];S.ed.r=true}R()}if(i=='cmS'){S.cm=+e.target.value;R()}if(i=='cyS'){const v=e.target.value;if(v=='o'){S.yi=1;S.fc=1;R();return}const y=parseInt(v);if(y>=1&&y<=9999)S.cy=y;S.yi=0;R()}});
 document.addEventListener('click',z=>{
 const t=z.target;if(t.classList.contains('ov')){S.ed=null;return R()}
 const b=t.closest('[data-act]');if(!b)return;const a=b.dataset.act,k=b.dataset.k;rd();if(a!='wipe')S.w=0;S.yi=0;if(a!='nc')S.nc=0;if(a!='dc')S.dc=null;
@@ -177,6 +201,7 @@ e.mod=Date.now();const i=ev.findIndex(x=>x.id==e.id);i<0?ev.push(e):ev[i]=e;save
 S.m=e.m;S.d=e.d;S.y=(e.r||e.y==null)?T.getFullYear():e.y;S.ed=null;S.v='day';break}
 case'del':if(!S.cd){S.cd=1;break}D[S.ed.id]=Date.now();saveD();ev=ev.filter(x=>x.id!=S.ed.id);save();S.ed=null;break;
 case'imp':try{S.msg=MS(merge($('#im').value))}catch(e){S.msg='El texto no es una copia válida.'}break;
+case'expc':exportar(true);break;
 case'expf':exportar();break;
 case'ex':S.ex=!S.ex;break;
 case'cp':(navigator.clipboard||{writeText:()=>Promise.reject()}).writeText($('#ex').value).then(()=>{S.msg='Copiado.';R()},()=>{S.msg='No se pudo copiar: selecciona el texto a mano.';R()});break;
