@@ -58,6 +58,10 @@ h1{font:600 32px 'Source Serif 4',serif;margin:4px 0 14px}
 .seg .on.p{background:var(--p);color:var(--bg)}.seg .on.h{background:var(--h);color:var(--bg)}
 .chip{height:40px;padding:0 16px;border-radius:20px;border:1px solid var(--bd);background:var(--sf)}
 .chip.on{background:var(--ink);color:var(--bg)}
+.two{display:grid;grid-template-columns:minmax(330px,400px) 1fr;gap:32px;align-items:start}
+.col1{position:sticky;top:12px}
+.wideW{max-width:1100px}
+@media(min-width:760px){.fab{right:max(20px,calc(50% - 550px))}}
 </style>
 </head>
 <body>
@@ -71,6 +75,8 @@ C=['Familia','Trabajo','Viajes','Política','Ciencia','Cultura','Otra'],
 I={day:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',search:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',set:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'},
 TN={day:'Día',cal:'Calendario',search:'Buscar',set:'Ajustes'};
 const T=new Date();
+const wide=()=>innerWidth>=760;
+let W0=wide();addEventListener('resize',()=>{if(wide()!==W0){W0=wide();R()}});
 let ev=[],S={v:'day',y:T.getFullYear(),m:T.getMonth(),d:T.getDate(),f:'all',cy:T.getFullYear(),cm:T.getMonth(),q:'',ed:null,msg:'',ex:0,w:0,cd:0,err:''};
 try{ev=JSON.parse(localStorage.getItem('ev1'))||[]}catch(e){}
 let cats={p:['Cumpleaños','Aniversarios','Onomásticas','Familia','Trabajo','Viajes','Amigos'],h:['Política','Ciencia','Cultura','Guerras','Deportes']};
@@ -145,12 +151,12 @@ return `<p class="eb">${W[dt.getDay()].toUpperCase()} · ${S.y}</p><h1>${S.d} de
 <div class="row"><button class="nb" data-act="mv" data-k="-1" aria-label="Día anterior">‹</button><button class="pill pri" data-act="today">Hoy</button><button class="nb" data-act="mv" data-k="1" aria-label="Día siguiente">›</button><button class="pill" data-act="add" style="margin-left:auto">+ Nuevo</button></div>`+FL()+
 (x.length?sec('EN ESTA FECHA','',ex)+sec('TAL DÍA COMO HOY · MI VIDA','p',r.filter(e=>e.t=='p'))+sec('TAL DÍA COMO HOY · EN LA HISTORIA','h',r.filter(e=>e.t=='h')):`<p class="mt" style="margin-top:24px">No hay eventos en esta fecha. Pulsa + para añadir el primero.</p>`)+
 (ev.length?'':`<button class="pill" style="margin-top:16px" data-act="demo">Cargar eventos de ejemplo</button>`)}
-function vCal(){
+function vCal(nf){
 const y=S.cy,m=S.cm,off=(fd(y,m,1).getDay()+6)%7;let c='<div class="c" style="visibility:hidden"></div>'.repeat(off);
 for(let d=1;d<=dim(y,m);d++){const x=EV(y,m,d),h=t=>x.some(e=>e.t==t)?`<b class="${t}"></b>`:'';
 const td=y==T.getFullYear()&&m==T.getMonth()&&d==T.getDate(),sl=y==S.y&&m==S.m&&d==S.d;
 c+=`<button class="c${td?' t':''}${sl&&!td?' s':''}" data-act="go" data-d="${d}" aria-label="${d} de ${M[m]}">${d}<span class="ds">${h('p')}${h('h')}</span></button>`}
-return `<div class="row" style="flex-wrap:nowrap;margin-bottom:10px"><select id="cmS" class="in" aria-label="Mes" style="flex:1;font:600 20px 'Source Serif 4',serif">${M.map((x,i)=>`<option value="${i}"${i==m?' selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select>${S.yi?`<input id="cyS" class="in" aria-label="Año" inputmode="numeric" placeholder="Año" style="width:110px;font:600 20px 'Source Serif 4',serif">`:`<select id="cyS" class="in" aria-label="Año" style="width:140px;font:600 20px 'Source Serif 4',serif">${yopts(y)}<option value="o">Otro año…</option></select>`}</div><div class="row" style="margin-bottom:8px"><button class="nb" data-act="cm" data-k="-12" aria-label="Año anterior">«</button><button class="nb" data-act="cm" data-k="-1" aria-label="Mes anterior">‹</button><button class="pill pri" data-act="ctoday">Hoy</button><button class="nb" data-act="cm" data-k="1" aria-label="Mes siguiente">›</button><button class="nb" data-act="cm" data-k="12" aria-label="Año siguiente">»</button></div><div class="g">${'LMXJVSD'.split('').map(l=>`<div class="wd">${l}</div>`).join('')}${c}</div>`+FL()}
+return `<div class="row" style="flex-wrap:nowrap;margin-bottom:10px"><select id="cmS" class="in" aria-label="Mes" style="flex:1;font:600 20px 'Source Serif 4',serif">${M.map((x,i)=>`<option value="${i}"${i==m?' selected':''}>${x[0].toUpperCase()+x.slice(1)}</option>`).join('')}</select>${S.yi?`<input id="cyS" class="in" aria-label="Año" inputmode="numeric" placeholder="Año" style="width:110px;font:600 20px 'Source Serif 4',serif">`:`<select id="cyS" class="in" aria-label="Año" style="width:140px;font:600 20px 'Source Serif 4',serif">${yopts(y)}<option value="o">Otro año…</option></select>`}</div><div class="row" style="margin-bottom:8px"><button class="nb" data-act="cm" data-k="-12" aria-label="Año anterior">«</button><button class="nb" data-act="cm" data-k="-1" aria-label="Mes anterior">‹</button><button class="pill pri" data-act="ctoday">Hoy</button><button class="nb" data-act="cm" data-k="1" aria-label="Mes siguiente">›</button><button class="nb" data-act="cm" data-k="12" aria-label="Año siguiente">»</button></div><div class="g">${'LMXJVSD'.split('').map(l=>`<div class="wd">${l}</div>`).join('')}${c}</div>`+(nf?'':FL())}
 const res=()=>{const q=S.q.toLowerCase().trim(),a=ev.filter(e=>ok(e)&&(!q||[e.title,e.n,e.c,e.s].join(' ').toLowerCase().includes(q))).sort(srt);return a.length?a.map(e=>card(e,1)).join(''):'<p class="mt">Sin resultados.</p>'};
 const vSearch=()=>`<h1>Buscar</h1><input id="q" class="in" placeholder="Título, notas, categoría…" value="${esc(S.q)}">`+FL()+`<div id="res" style="margin-top:14px">${res()}</div>`;
 const vSet=()=>`<h1>Ajustes</h1><p class="lb">COPIA Y SINCRONIZACIÓN</p><p class="mt">Los eventos se guardan en este dispositivo. Para pasarlos a otro: pulsa Exportar copia y envía el archivo por AirDrop o guárdalo en Archivos (iCloud Drive u OneDrive). En el otro dispositivo, pulsa Importar copia y elige ese archivo. Se conserva la versión más reciente de cada evento.</p><div class="row" style="margin:12px 0"><button class="pill pri" data-act="expf">Exportar copia</button><label class="pill" style="display:inline-flex;align-items:center;cursor:pointer">Importar copia<input id="fi" type="file" accept=".json,.txt,application/json,text/plain" style="display:none"></label></div><p class="lb">TABLA PARA EXCEL</p><p class="mt">Genera el archivo eventos.csv para cargarlo en el libro Mis Eventos.xlsx, o importa una tabla de Excel guardada como CSV.</p><div class="row" style="margin:12px 0"><button class="pill pri" data-act="expc">Exportar tabla (CSV)</button><label class="pill" style="display:inline-flex;align-items:center;cursor:pointer">Importar tabla (CSV)<input id="fcsv" type="file" accept=".csv,.txt,text/csv,text/plain" style="display:none"></label></div><p class="mt" role="status">${esc(S.msg)}</p><details style="margin-top:14px"><summary class="mt" style="min-height:44px;display:flex;align-items:center;cursor:pointer">Alternativa: copiar y pegar como texto</summary>
@@ -172,8 +178,8 @@ return `<div class="ov"><div class="sh" role="dialog" aria-label="Evento">
 <p class="mt" style="color:var(--dg)" role="alert">${esc(S.err)}</p>
 ${n?'':`<button class="pill" style="color:var(--dg)" data-act="del">${S.cd?'Confirmar: borrar evento':'Borrar evento'}</button>`}</div></div>`}
 function R(){
-$('#app').innerHTML={day:vDay,cal:vCal,search:vSearch,set:vSet}[S.v]()+(S.v=='set'?'':'<button class="fab" data-act="add" aria-label="Añadir evento">+</button>');
-$('#tab').innerHTML=Object.keys(TN).map(k=>`<button class="${S.v==k?'on':''}" data-act="nav" data-k="${k}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>${TN[k]}</button>`).join('');
+const cmb=wide()&&(S.v=='day'||S.v=='cal');$('#app').className='wrap'+(cmb?' wideW':'');$('#app').innerHTML=(cmb?`<div class="two"><div class="col1">${vCal(1)}</div><div class="col2">${vDay()}</div></div>`:{day:vDay,cal:vCal,search:vSearch,set:vSet}[S.v]())+(S.v=='set'?'':'<button class="fab" data-act="add" aria-label="Añadir evento">+</button>');
+$('#tab').innerHTML=Object.keys(TN).filter(k=>!(wide()&&k=='cal')).map(k=>`<button class="${S.v==k||(wide()&&S.v=='cal'&&k=='day')?'on':''}" data-act="nav" data-k="${k}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>${wide()&&k=='day'?'Agenda':TN[k]}</button>`).join('');
 $('#ov').innerHTML=S.ed?vSheet():'';if(S.fc){S.fc=0;const f=S.ed?$('#fnc'):$('#cyS');f&&f.focus()}}
 const rd=()=>{if(!S.ed||!$('#ft'))return;const e=S.ed,y=$('#fy').value.trim();e.title=$('#ft').value.trim();e.d=parseInt($('#fd').value);e.m=+$('#fm').value;e.y=y?parseInt(y):null;const rm=document.querySelector('input[name=fmode]:checked');if(rm)e.k=rm.value;e.r=mode(e)!='u';e.n=$('#fn').value;e.s=$('#fs').value;const fc=$('#fc');if(fc&&fc.value!='+')e.c=fc.value};
 document.addEventListener('input',e=>{if(e.target.id=='q'){S.q=e.target.value;$('#res').innerHTML=res()}});
@@ -183,11 +189,11 @@ const t=z.target;if(t.classList.contains('ov')){S.ed=null;return R()}
 const b=t.closest('[data-act]');if(!b)return;const a=b.dataset.act,k=b.dataset.k;rd();if(a!='wipe')S.w=0;S.yi=0;if(a!='nc')S.nc=0;if(a!='dc')S.dc=null;
 switch(a){
 case'nav':S.v=k;if(k=='cal'){S.cy=S.y;S.cm=S.m}break;
-case'mv':{const n=fd(S.y,S.m,S.d+ +k);S.y=n.getFullYear();S.m=n.getMonth();S.d=n.getDate();break}
-case'today':S.y=T.getFullYear();S.m=T.getMonth();S.d=T.getDate();break;
+case'mv':{const n=fd(S.y,S.m,S.d+ +k);S.y=n.getFullYear();S.m=n.getMonth();S.d=n.getDate();S.cy=S.y;S.cm=S.m;break}
+case'today':S.y=T.getFullYear();S.m=T.getMonth();S.d=T.getDate();S.cy=S.y;S.cm=S.m;break;
 case'f':S.f=k;break;
 case'cm':{const n=fd(S.cy,S.cm+ +k,1);S.cy=n.getFullYear();S.cm=n.getMonth();break}
-case'ctoday':S.cy=T.getFullYear();S.cm=T.getMonth();break;
+case'ctoday':S.cy=T.getFullYear();S.cm=T.getMonth();if(wide()){S.y=S.cy;S.m=S.cm;S.d=T.getDate()}break;
 case'go':S.y=S.cy;S.m=S.cm;S.d=+b.dataset.d;S.v='day';break;
 case'add':S.ed={id:uid(),t:'p',title:'',d:S.d,m:S.m,y:S.y,r:false,k:'u',c:'',n:'',s:''};S.err='';S.cd=0;break;
 case'edit':S.ed={...ev.find(x=>x.id==b.dataset.id)};S.err='';S.cd=0;break;
