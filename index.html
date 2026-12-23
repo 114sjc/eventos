@@ -144,14 +144,37 @@ const YS=()=>{const s={};ev.forEach(e=>{if(ok(e)&&e.y!=null)s[e.y]=(s[e.y]||0)+1
 const yopts=cy=>{const s=YS();return [...new Set([...Object.keys(s).map(Number),cy])].sort((a,b)=>b-a).map(v=>`<option value="${v}"${v==cy?' selected':''}>${v}${s[v]?' ('+s[v]+')':''}</option>`).join('')};
 const vCats=()=>['p','h'].map(t=>`<p class="lb ${t}">SUBCATEGORÍAS · ${t=='p'?'PERSONAL':'HISTORIA'}</p>${cats[t].map(c=>{const n=ev.filter(x=>x.t==t&&x.c==c).length,pd=S.dc&&S.dc.t==t&&S.dc.k==c;return `<div style="display:flex;align-items:center;gap:8px;min-height:48px;border-top:1px solid var(--ln)"><span style="flex:1">${esc(c)}<small style="color:var(--mu)"> · ${n} evento${n==1?'':'s'}</small></span><button class="pill" style="height:36px;color:var(--dg)" data-act="dc" data-t="${t}" data-k="${esc(c)}" aria-label="Quitar ${esc(c)}">Quitar</button></div>`+(pd?`<div class="f" style="padding:4px 0 14px">Mover los ${n} eventos a:<select id="mvto" class="in">${cats[t].filter(x=>x!=c).map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}<option value="">Sin subcategoría</option></select><div class="row"><button class="pill pri" data-act="dcok" data-t="${t}" data-k="${esc(c)}">Mover y quitar</button><button class="pill" data-act="dcno">Cancelar</button></div></div>`:'')}).join('')}<div class="row" style="margin-top:8px"><input id="ac${t}" class="in" placeholder="Nueva subcategoría" style="flex:1"><button class="pill" data-act="ac" data-t="${t}">Añadir</button></div>`).join('');
 const FL=()=>`<div class="row" style="margin:12px 0 4px">${[['all','Todo'],['p','Mi vida'],['h','Historia']].map(([k,l])=>`<button class="pill${S.f==k?' on':''}" data-act="f" data-k="${k}">${l}</button>`).join('')}</div>`;
+const SC={};
+const sgKey=()=>String(S.m+1).padStart(2,'0')+'/'+String(S.d).padStart(2,'0');
 async function sugerir(){
-const k=String(S.m+1).padStart(2,'0')+'/'+String(S.d).padStart(2,'0');const tk=S.sg={k,st:'load',items:[]};R();
-try{let it=[];for(const t of ['selected','events']){const r=await fetch(`https://es.wikipedia.org/api/rest_v1/feed/onthisday/${t}/${k}`);if(!r.ok)throw 0;const j=await r.json();it=(j[t]||[]).filter(x=>x.text&&x.year!=null);if(it.length)break}
-it.sort((a,b)=>b.year-a.year);
-if(S.sg===tk)S.sg={k,st:'ok',items:it.slice(0,40).map(x=>({y:x.year,t:x.text,u:((x.pages||[])[0]||{}).content_urls?.desktop?.page||''}))}}catch(e){if(S.sg===tk)S.sg={k,st:'err',items:[]}}
+const k=sgKey();
+if(SC[k]){S.sg={k,st:'ok',items:SC[k],n:10,f:-99999};R();return}
+const tk=S.sg={k,st:'load',items:[]};R();
+try{
+const get=async t=>{const r=await fetch(`https://es.wikipedia.org/api/rest_v1/feed/onthisday/${t}/${k}`);if(!r.ok)throw 0;const j=await r.json();return(j[t]||[]).filter(x=>x.text&&x.year!=null)};
+const[a,b]=await Promise.allSettled([get('selected'),get('events')]);
+if(a.status!='fulfilled'&&b.status!='fulfilled')throw 0;
+const seen=new Set(),out=[];
+const add=(x,s)=>{const p=(x.pages||[])[0]||{},key=x.year+'|'+((p.titles&&p.titles.canonical)||x.text.slice(0,30));if(seen.has(key))return;seen.add(key);out.push({y:x.year,t:x.text,u:(p.content_urls&&p.content_urls.desktop&&p.content_urls.desktop.page)||'',s})};
+(a.value||[]).forEach(x=>add(x,true));(b.value||[]).forEach(x=>add(x,false));
+out.forEach((x,i)=>{x.i=i});
+SC[k]=out;
+if(S.sg===tk)S.sg={k,st:'ok',items:out,n:10,f:-99999}
+}catch(e){if(S.sg===tk)S.sg={k,st:'err',items:[]}}
 R()}
-const vSug=()=>{if(S.f!='all')return'';const k=String(S.m+1).padStart(2,'0')+'/'+String(S.d).padStart(2,'0'),g=S.sg&&S.sg.k==k?S.sg:null;
-return `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p class="lb h" style="margin:18px 0 10px">SUGERENCIAS DE WIKIPEDIA</p>${g?'<button class="pill" style="height:36px" data-act="sgx">Ocultar</button>':''}</div>`+(!g?`<button class="pill" data-act="sg">Ver hechos históricos de este día</button>`:g.st=='load'?`<p class="mt">Cargando…</p>`:g.st=='err'?`<p class="mt" style="color:var(--dg)" role="alert">No se han podido cargar. Comprueba la conexión.</p><button class="pill" data-act="sg">Reintentar</button>`:g.items.map((x,i)=>{const dup=ev.some(e=>e.d==S.d&&e.m==S.m&&e.y===x.y&&e.title==x.t);return `<div class="ev h" style="cursor:default"><span class="yr">${x.y}<small>${S.y-x.y>0?'hace '+(S.y-x.y)+' años':''}</small></span><span style="flex:1"><span class="tt">${esc(x.t)}</span></span>${dup?'<span class="mt">Añadido</span>':`<button class="pill" style="height:36px" data-act="sga" data-i="${i}">Añadir</button>`}</div>`}).join('')+`<p class="mt">Fuente: Wikipedia (CC BY-SA).</p>`)};
+const vSug=()=>{if(S.f!='all')return'';
+const k=sgKey(),g=S.sg&&S.sg.k==k?S.sg:null;
+let h=`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p class="lb h" style="margin:18px 0 10px">SUGERENCIAS DE WIKIPEDIA</p>${g?'<button class="pill" style="height:36px" data-act="sgx">Ocultar</button>':''}</div>`;
+if(!g)return h+`<button class="pill" data-act="sg">Ver hechos históricos de este día</button>`;
+if(g.st=='load')return h+`<p class="mt">Cargando…</p>`;
+if(g.st=='err')return h+`<p class="mt" style="color:var(--dg)" role="alert">No se han podido cargar. Comprueba la conexión.</p><button class="pill" data-act="sg">Reintentar</button>`;
+if(!g.items.length)return h+`<p class="mt">Wikipedia no devuelve hechos para este día.</p>`;
+const fl=g.items.filter(x=>x.y>=g.f),pr=[...fl.filter(x=>x.s).sort((a,b)=>b.y-a.y),...fl.filter(x=>!x.s).sort((a,b)=>b.y-a.y)],sh=pr.slice(0,g.n).sort((a,b)=>b.y-a.y),rest=pr.length-sh.length;
+h+=`<div class="row" style="margin-bottom:10px">${[[-99999,'Todo'],[1900,'Desde 1900'],[1950,'Desde 1950'],[2000,'Desde 2000']].map(([v,l])=>`<button class="pill${g.f==v?' on':''}" style="height:36px" data-act="sgf" data-k="${v}">${l}</button>`).join('')}</div>`;
+if(!sh.length)return h+`<p class="mt">No hay hechos para este filtro.</p>`;
+h+=sh.map(x=>{const dup=ev.some(e=>e.d==S.d&&e.m==S.m&&e.y===x.y&&e.title==x.t);return `<div class="ev h" style="cursor:default"><span class="yr">${x.y}<small>${S.y-x.y>0?'hace '+(S.y-x.y)+' años':''}</small></span><span style="flex:1"><span class="tt">${x.s?'★ ':''}${esc(x.t)}</span></span>${dup?'<span class="mt">Añadido</span>':`<button class="pill" style="height:36px" data-act="sga" data-i="${x.i}">Añadir</button>`}</div>`}).join('');
+if(rest>0)h+=`<button class="pill" data-act="sgm">Ver ${Math.min(10,rest)} más (quedan ${rest})</button>`;
+return h+`<p class="mt" style="margin-top:10px">Mostrando ${sh.length} de ${pr.length}. ★ = hecho destacado. Fuente: Wikipedia (CC BY-SA).</p>`};
 function vDay(){
 const dt=fd(S.y,S.m,S.d),x=EV(S.y,S.m,S.d),ex=x.filter(e=>e.y===S.y),r=x.filter(e=>e.y!==S.y);
 const sec=(l,c,a)=>a.length?`<p class="lb ${c}">${l}</p>`+a.map(e=>card(e)).join(''):'';
@@ -227,6 +250,8 @@ case'expc':exportar(true);break;
 case'sg':sugerir();break;
 case'sgx':S.sg=null;break;
 case'sga':{const x=S.sg.items[+b.dataset.i];if(x&&!ev.some(e=>e.d==S.d&&e.m==S.m&&e.y===x.y&&e.title==x.t)){ev.push({id:uid(),t:'h',title:x.t,d:S.d,m:S.m,y:x.y,r:true,k:'n',c:'',n:'',s:x.u,mod:Date.now()});save()}break}
+case'sgf':S.sg.f=+k;S.sg.n=10;break;
+case'sgm':S.sg.n+=10;break;
 case'expf':exportar();break;
 case'ex':S.ex=!S.ex;break;
 case'cp':(navigator.clipboard||{writeText:()=>Promise.reject()}).writeText($('#ex').value).then(()=>{S.msg='Copiado.';R()},()=>{S.msg='No se pudo copiar: selecciona el texto a mano.';R()});break;
